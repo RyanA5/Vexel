@@ -5,8 +5,6 @@ a = Analysis(
     ['app.py'],
     pathex=['.'],
     binaries=[],
-    datas=[('1_config.py','.'),('2_wallet.py','.'),('3_mining.py','.'),('4_network.py','.'),('vxl_ledger.py','.'),('vxl_curve.py','.'),('vxl_exchange.py','.'),('verify_startup.py','.')],
-    hiddenimports=['1_config', '2_wallet', '3_mining', '4_network', 'vxl_ledger', 'vxl_curve', 'vxl_exchange'],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],

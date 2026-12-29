@@ -79,7 +79,7 @@ def verify_and_purge(conn: sqlite3.Connection) -> None:
 def mine_forever(validator_address: str, db_lock) -> None:
     while True:
         with db_lock:
-            conn = sqlite3.connect(cfg.DB_PATH)
+            conn = sqlite3.connect(cfg.DB_PATH, timeout=15)
             row = conn.execute(
                 "SELECT height, block_hash, timestamp FROM blocks ORDER BY height DESC LIMIT 1"
             ).fetchone()
@@ -113,7 +113,7 @@ def mine_forever(validator_address: str, db_lock) -> None:
                 ts = int(time.time())
 
         with db_lock:
-            conn = sqlite3.connect(cfg.DB_PATH)
+            conn = sqlite3.connect(cfg.DB_PATH, timeout=15)
             cur_height = conn.execute("SELECT MAX(height) FROM blocks").fetchone()[0]
             if cur_height == last_height:
                 conn.execute(
@@ -133,3 +133,9 @@ def mine_forever(validator_address: str, db_lock) -> None:
                 conn.commit()
             conn.close()
         time.sleep(0.5)
+
+def validate_coinbase(height: int, coinbase_amount: float, total_fees: float, minted_so_far: float) -> bool:
+    if height == 0: return coinbase_amount == 0.0
+    rem = round(cfg.MAX_SUPPLY_VXL - minted_so_far, 8)
+    sub = min(cfg.get_block_reward(height), max(0.0, rem))
+    return 0.0 <= round(coinbase_amount, 8) <= round(sub + total_fees, 8)

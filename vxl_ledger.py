@@ -10,7 +10,7 @@ min_mod = import_module("3_mining")
 
 def init_ledger(wallets, db_lock):
     with db_lock:
-        conn = sqlite3.connect(cfg.DB_PATH)
+        conn = sqlite3.connect(cfg.DB_PATH, timeout=15)
         conn.execute("PRAGMA journal_mode=WAL;")
         conn.execute("PRAGMA synchronous=FULL;")
         conn.execute("CREATE TABLE IF NOT EXISTS blocks (height INTEGER PRIMARY KEY, prev_hash TEXT, block_hash TEXT, nonce INTEGER, timestamp INTEGER, validator TEXT, reward_vxl REAL)")
@@ -32,7 +32,7 @@ def init_ledger(wallets, db_lock):
 
 def get_state(db_lock):
     with db_lock:
-        conn = sqlite3.connect(cfg.DB_PATH)
+        conn = sqlite3.connect(cfg.DB_PATH, timeout=15)
         min_mod.verify_and_purge(conn)
         conn.commit()
         height, block_hash, timestamp = conn.execute(

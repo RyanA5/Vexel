@@ -1,0 +1,13 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Monitor VXL node",
+			"type": "shell",
+			"command": "${workspaceFolder}\\.venv\\Scripts\\python.exe",
+			"args": ["observe_vxl.py"],
+			"isBackground": true,
+			"problemMatcher": []
+		}
+	]
+}
