@@ -30,7 +30,13 @@ def create_server(db_lock, host="127.0.0.1", port=None):
                 b = page.read_bytes(); self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b); return
-if path == "/download/vexel.py":
+            if path in ("/download/VexelVXL.exe", "/downloads/VexelVXL.exe", "/download/VexelVXL.exe.sig", "/downloads/VexelVXL.exe.sig"):
+                fn = path.split("/")[-1]
+                f = Path(__file__).resolve().parent / "public_site" / "downloads" / fn
+                if not f.is_file(): self.send_json(404, {"error": fn + " missing"}); return
+                data = f.read_bytes()
+                self.send_response(200); self.send_header("Content-Type", "application/octet-stream"); self.send_header("Content-Disposition", f"attachment; filename={fn}"); self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data); return
+            if path == "/download/vexel.py":
                 f = Path(__file__).with_name("vexel.py")
                 if not f.is_file(): self.send_json(404, {"error": "vexel.py missing"}); return
                 b = f.read_bytes(); self.send_response(200)
