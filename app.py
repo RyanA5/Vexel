@@ -53,6 +53,7 @@ def main():
         width=920,
         height=680,
     )
+    webview.settings["ALLOW_DOWNLOADS"] = True
     webview.start()
 
 if __name__ == "__main__":

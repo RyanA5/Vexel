@@ -1,5 +1,3 @@
-from importlib import import_module
-import_module('vxl_curve').assert_protocol_lock()
 import json, pathlib, re, secrets, sqlite3, time
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -32,7 +30,7 @@ def create_server(db_lock, host="127.0.0.1", port=None):
                 b = page.read_bytes(); self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b); return
-            if path == "/download/vexel.py":
+if path == "/download/vexel.py":
                 f = Path(__file__).with_name("vexel.py")
                 if not f.is_file(): self.send_json(404, {"error": "vexel.py missing"}); return
                 b = f.read_bytes(); self.send_response(200)
@@ -45,7 +43,7 @@ def create_server(db_lock, host="127.0.0.1", port=None):
             path = urlsplit(self.path).path
             clen = int(self.headers.get("Content-Length", "0") or 0)
             raw = self.rfile.read(clen) if clen > 0 else b""
-            import importlib; ex=importlib.reload(import_module("vxl_exchange")); code, resp = ex.handle_post(path, self.client_address[0], self.headers, raw, db_lock)
+            code, resp = import_module("vxl_exchange").handle_post(path, self.client_address[0], self.headers, raw, db_lock)
             self.send_json(code, resp)
     return ContinuousHTTPServer((host, cfg.STATIC_PORT if port is None else port), LocalHandler)
 def start_server(db_lock):
