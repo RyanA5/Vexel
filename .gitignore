@@ -11,3 +11,9 @@ release_private.key
 wallets.json
 __pycache__/
 
+
+_backup_*/
+APPLic/
+vxl/
+*.db
+saved_pay_with_vxl_page.html
