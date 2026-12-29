@@ -19,3 +19,6 @@ DATA_DIR = os.environ.get("VEXEL_DATA_DIR", r"C:\Users\RyanW\AppData\Local\Vexel
 os.makedirs(DATA_DIR, exist_ok=True)
 DB_PATH = os.path.join(DATA_DIR, "vexel_vxl.db")
 WALLET_PATH = os.path.join(DATA_DIR, "wallets.json")
+
+MAX_HALVING_ERAS = 20
+TOTAL_SUPPLY_VXL = MAX_SUPPLY_VXL
