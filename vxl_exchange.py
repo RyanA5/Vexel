@@ -40,7 +40,7 @@ def create_checkout(q, prov="nowpayments"):
         import urllib.parse
         cents = max(50, int(round(float(fiat) * 100)))
         form = urllib.parse.urlencode({"mode": "payment", "success_url": f"{SERVER_PUBLIC_URL}/?paid={{CHECKOUT_SESSION_ID}}", "cancel_url": SERVER_PUBLIC_URL, "line_items[0][price_data][currency]": q["currency"].lower(), "line_items[0][price_data][product_data][name]": f"{q['amount_vxl']} VXL", "line_items[0][price_data][unit_amount]": str(cents), "line_items[0][quantity]": "1", "metadata[quote_id]": qid, "metadata[buyer_address]": q["buyer_address"]}).encode()
-        req = urllib.request.Request("https://stripe.com", data=form, headers={"Authorization": f"Bearer {STRIPE_SECRET_KEY}", "Content-Type": "application/x-www-form-urlencoded"})
+        req = urllib.request.Request("https://https://stripe.com", data=form, headers={"Authorization": f"Bearer {STRIPE_SECRET_KEY}", "Content-Type": "application/x-www-form-urlencoded"})
         try:
             res = json.loads(urllib.request.urlopen(req, timeout=15).read().decode())
             return 200, {"provider": "stripe", "mode": "live", "quote": q, "checkout_url": res.get("url")}
