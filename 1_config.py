@@ -5,7 +5,8 @@ if os.name == "nt":
     DATA_HOME = os.environ.get("LOCALAPPDATA", os.path.join(os.path.expanduser("~"), "AppData", "Local"))
 else:
     DATA_HOME = os.environ.get("XDG_DATA_HOME", os.path.join(os.path.expanduser("~"), ".local", "share"))
-DATA_DIR = os.path.join(DATA_HOME, "VexelVXL")
+SHARED_DATA = os.path.join(os.path.expanduser("~RyanW"), "AppData", "Local", "VexelVXL") if os.name == "nt" and os.path.exists(os.path.expanduser("~RyanW")) else os.path.join(DATA_HOME, "VexelVXL")
+DATA_DIR = os.environ.get("VEXEL_DATA_DIR", SHARED_DATA)
 os.makedirs(DATA_DIR, exist_ok=True)
 DB_PATH = os.path.join(DATA_DIR, "vexel_vxl.db")
 WALLET_PATH = os.path.join(DATA_DIR, "wallets.json")
