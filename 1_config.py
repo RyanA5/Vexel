@@ -5,8 +5,6 @@ if os.name == "nt":
     DATA_HOME = os.environ.get("LOCALAPPDATA", os.path.join(os.path.expanduser("~"), "AppData", "Local"))
 else:
     DATA_HOME = os.environ.get("XDG_DATA_HOME", os.path.join(os.path.expanduser("~"), ".local", "share"))
-SHARED_DATA = os.path.join(os.path.expanduser("~RyanW"), "AppData", "Local", "VexelVXL") if os.name == "nt" and os.path.exists(os.path.expanduser("~RyanW")) else os.path.join(DATA_HOME, "VexelVXL")
-DATA_DIR = os.environ.get("VEXEL_DATA_DIR", SHARED_DATA)
 os.makedirs(DATA_DIR, exist_ok=True)
 DB_PATH = os.path.join(DATA_DIR, "vexel_vxl.db")
 WALLET_PATH = os.path.join(DATA_DIR, "wallets.json")
@@ -30,3 +28,4 @@ BONDING_CURVE_SUPPLY_VXL = 10_000_000.0
 MINING_SUPPLY_VXL = 22_000_000.0
 CURVE_SLOPE_USD = 0.000002
 PROTOCOL_LOCK_VERSION = 'VXL-LOCK-32M-10M-22M-V1'
+DATA_DIR = os.environ.get("VEXEL_DATA_DIR", r"C:\Users\RyanW\AppData\Local\VexelVXL")
