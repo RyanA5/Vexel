@@ -7,7 +7,7 @@ def assert_protocol_lock():
     assert (round(c.MAX_SUPPLY_VXL,8), round(c.BONDING_CURVE_SUPPLY_VXL,8), round(c.MINING_SUPPLY_VXL,8), round(c.CURVE_SLOPE_USD,8), round(c.INITIAL_BLOCK_REWARD_VXL,8)) == (MAX_SUPPLY, CURVE_CAP, MINING_CAP, CURVE_SLOPE, INIT_REWARD), 'Protocol lock mismatch'
 def quote_curve(usd, sold=0.0):
     assert_protocol_lock()
-    if sold >= CURVE_CAP: return {'status':'SOLD_OUT','vxl_out':0.0,'usd_charged':0.0,'new_sold':CURVE_CAP,'spot_price':20.0}
+    if sold >= CURVE_CAP: return {'status':'SOLD_OUT','vxl_out':0.0,'usd_charged':0.0,'new_sold':CURVE_CAP,'spot_price':None,'uncapped_market':True}
     t = math.sqrt(sold**2 + usd / (0.5 * CURVE_SLOPE))
     ns = min(CURVE_CAP, t)
     uc = 0.5 * CURVE_SLOPE * (ns**2 - sold**2) if t > CURVE_CAP else usd
