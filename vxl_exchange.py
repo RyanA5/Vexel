@@ -65,17 +65,14 @@ def _sort_d(o):
 
 def ensure_table(db_lock):
     with db_lock:
-        conn = sqlite3.connect(cfg.DB_PATH)
+        conn = sqlite3.connect(cfg.DB_PATH, timeout=15)
         conn.execute("CREATE TABLE IF NOT EXISTS vxl_quotes (quote_id TEXT PRIMARY KEY, buyer_addr TEXT NOT NULL, amount_vxl REAL NOT NULL, fee_vxl REAL NOT NULL, total_fiat REAL NOT NULL, currency TEXT NOT NULL, status TEXT NOT NULL, expires_at INTEGER NOT NULL, tx_id TEXT)")
         conn.commit(); conn.close()
 
-def get_bonding_quote(db_lock, amt):
+def get_bonding_quote(conn, amt):
     vc = import_module('vxl_curve')
     vc.assert_protocol_lock()
-    with db_lock:
-        conn = sqlite3.connect(cfg.DB_PATH)
-        sold = float(conn.execute("SELECT COALESCE(SUM(amount_vxl), 0.0) FROM vxl_quotes WHERE status='DELIVERED'").fetchone()[0])
-        conn.close()
+    sold = float(conn.execute("SELECT COALESCE(SUM(amount_vxl), 0.0) FROM vxl_quotes WHERE status='DELIVERED'").fetchone()[0])
     s0 = round(sold, 8)
     if s0 + float(amt) > vc.CURVE_CAP:
         raise ValueError(f'Bonding curve 10,000,000 VXL cap exceeded (remaining: {round(vc.CURVE_CAP - s0, 8)} VXL)')
@@ -93,7 +90,7 @@ def create_quote(db_lock, buyer_addr, amount_vxl, currency="USD", rate=1.0):
     now = int(time.time())
     needed = round(amt + cfg.MIN_FEE_VXL, 8)
     with db_lock:
-        conn = sqlite3.connect(cfg.DB_PATH)
+        conn = sqlite3.connect(cfg.DB_PATH, timeout=15)
         conn.execute("UPDATE vxl_quotes SET status='EXPIRED' WHERE status='PENDING' AND expires_at < ?", (now,))
         va = wal.load_wallets()["validator"]["address"]
         bal = (conn.execute("SELECT COALESCE(balance_vxl, 0.0) FROM balances WHERE address=?", (va,)).fetchone() or [0.0])[0]
@@ -102,7 +99,7 @@ def create_quote(db_lock, buyer_addr, amount_vxl, currency="USD", rate=1.0):
             conn.close()
             return 503, {"error": "INSUFFICIENT_TREASURY_LIQUIDITY"}
         qid = f"VXL-QUOTE-{uuid.uuid4()}"
-        try: fiat, spot_before, spot_after, prev_sold, rem_supply = get_bonding_quote(db_lock, amt)
+        try: fiat, spot_before, spot_after, prev_sold, rem_supply = get_bonding_quote(conn, amt)
         except ValueError as e: conn.close(); return 400, {"error": "CURVE_CAP_EXCEEDED", "message": str(e)}
         conn.execute("INSERT INTO vxl_quotes VALUES (?, ?, ?, ?, ?, ?, 'PENDING', ?, NULL)", (qid, buyer_addr.strip(), amt, cfg.MIN_FEE_VXL, fiat, currency.upper(), now + 300))
         conn.commit(); conn.close()
@@ -111,7 +108,7 @@ def create_quote(db_lock, buyer_addr, amount_vxl, currency="USD", rate=1.0):
 def fulfill_quote(db_lock, quote_id):
     ensure_table(db_lock)
     with db_lock:
-        conn = sqlite3.connect(cfg.DB_PATH)
+        conn = sqlite3.connect(cfg.DB_PATH, timeout=15)
         row = conn.execute("SELECT buyer_addr, amount_vxl, status, expires_at, tx_id FROM vxl_quotes WHERE quote_id=?", (quote_id,)).fetchone()
         if not row:
             conn.close(); return {"ok": False, "error": "Quote not found"}
@@ -122,7 +119,7 @@ def fulfill_quote(db_lock, quote_id):
             conn.close(); return {"ok": False, "error": "Quote expired or invalid"}
         conn.close()
         import_module("vxl_curve").assert_protocol_lock(); wal.send_vxl("validator", buyer_addr, amt)
-        conn = sqlite3.connect(cfg.DB_PATH)
+        conn = sqlite3.connect(cfg.DB_PATH, timeout=15)
         tx_row = conn.execute("SELECT tx_id FROM tx_log WHERE recipient=? AND amount_vxl=? ORDER BY timestamp DESC LIMIT 1", (buyer_addr, amt)).fetchone()
         tx_id = tx_row[0] if tx_row else "confirmed"
         conn.execute("UPDATE vxl_quotes SET status='DELIVERED', tx_id=? WHERE quote_id=?", (tx_id, quote_id))
