@@ -28,11 +28,23 @@ def get_vxl_usd_rate(default_rate=1.0):
 import urllib.request
 NP_API_KEY = os.environ.get("NOWPAYMENTS_API_KEY", "")
 CB_API_KEY = os.environ.get("COINBASE_API_KEY", "")
+STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "")
+STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
 SERVER_PUBLIC_URL = os.environ.get("VXL_PUBLIC_URL", "http://127.0.0.1:54850").rstrip("/")
 
 def create_checkout(q, prov="nowpayments"):
     prov = (prov or "nowpayments").lower()
     qid, fiat = q["quote_id"], q["local_fiat"] if "local_fiat" in q else q["sent_fiat"] if "sent_fiat" in q else q["total_fiat"]
+    if prov == "stripe":
+        if not STRIPE_SECRET_KEY: return 200, {"provider": "stripe", "mode": "dry_run_no_api_key", "quote": q, "checkout_url": None}
+        import urllib.parse
+        cents = max(50, int(round(float(fiat) * 100)))
+        form = urllib.parse.urlencode({"mode": "payment", "success_url": f"{SERVER_PUBLIC_URL}/?paid={{CHECKOUT_SESSION_ID}}", "cancel_url": SERVER_PUBLIC_URL, "line_items[0][price_data][currency]": q["currency"].lower(), "line_items[0][price_data][product_data][name]": f"{q['amount_vxl']} VXL", "line_items[0][price_data][unit_amount]": str(cents), "line_items[0][quantity]": "1", "metadata[quote_id]": qid, "metadata[buyer_address]": q["buyer_address"]}).encode()
+        req = urllib.request.Request("https://stripe.com", data=form, headers={"Authorization": f"Bearer {STRIPE_SECRET_KEY}", "Content-Type": "application/x-www-form-urlencoded"})
+        try:
+            res = json.loads(urllib.request.urlopen(req, timeout=15).read().decode())
+            return 200, {"provider": "stripe", "mode": "live", "quote": q, "checkout_url": res.get("url")}
+        except Exception as e: return 520, {"error": "STRIPE_API_ERROR", "message": str(e)}
     if prov == "coinbase":
         if not CB_API_KEY: return 200, {"provider": "coinbase", "mode": "dry_run_no_api_key", "quote": q, "checkout_url": None}
         body = json.dumps({"name": f"{q['amount_vxl']} VXL", "pricing_type": "fixed_price", "local_price": {"amount": str(fiat), "currency": q["currency"]}, "metadata": {"quote_id": qid, "buyer_address": q["buyer_address"]}}).encode()
@@ -133,13 +145,29 @@ def handle_post(path, remote_ip, headers, raw, db_lock):
         except Exception: return 400, {"error": "Invalid JSON"}
         return 200, fulfill_quote(db_lock, p.get("quote_id",""))
     if path in ("/quote", "/create-checkout"):
-        if remote_ip != "127.0.0.1": return 403, {"error": "Local requests only."}
+        if remote_ip != "127.0.0.1" and os.environ.get("VXL_PUBLIC_CHECKOUT", "1") != "1": return 403, {"error": "Public checkout disabled."}
         try: p = json.loads(raw.decode("utf-8"))
         except Exception: return 400, {"error": "Invalid JSON"}
         rate = get_vxl_usd_rate(p.get("rate", 1.0))
         code, q = create_quote(db_lock, p.get("buyer_address",""), p.get("amount_vxl",0), p.get("currency","USD"), rate)
         if path == "/quote" or code != 200: return code, q
         return create_checkout(q, p.get("provider","nowpayments"))
+    if path == "/webhook/stripe":
+        if not STRIPE_WEBHOOK_SECRET: return 503, {"error": "STRIPE_WEBHOOK_SECRET_NOT_CONFIGURED"}
+        sig_hdr = headers.get("Stripe-Signature", "")
+        parts = dict(item.split("=", 1) for item in sig_hdr.split(",") if "=" in item)
+        ts_s, v1 = parts.get("t", ""), parts.get("v1", "")
+        if not ts_s.isdigit() or abs(int(time.time()) - int(ts_s)) > 300: return 401, {"error": "Stale or missing Stripe timestamp"}
+        signed_payload = f"{ts_s}.{raw.decode('utf-8', errors='replace')}".encode()
+        exp = hmac.new(STRIPE_WEBHOOK_SECRET.encode(), signed_payload, hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(exp, v1.strip()): return 401, {"error": "Invalid Stripe signature"}
+        try: data = json.loads(raw.decode("utf-8"))
+        except Exception: return 400, {"error": "Invalid JSON"}
+        if data.get("type") in ("checkout.session.completed", "payment_intent.succeeded"):
+            obj = data.get("data", {}).get("object", {})
+            qid = (obj.get("metadata") or {}).get("quote_id", "")
+            return 200, {"received": True, "fulfillment": fulfill_quote(db_lock, qid)}
+        return 200, {"received": True, "event_type": data.get("type")}
     if path == "/webhook/nowpayments":
         sig = headers.get("x-nowpayments-sig", "")
         try: data = json.loads(raw.decode("utf-8"))
