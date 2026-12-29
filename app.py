@@ -32,22 +32,19 @@ def resilient_worker(name, target_fn, args):
             logging.error(f"{name} crashed: {e}. Restarting in 3 seconds...")
             time.sleep(3)
 
+def _port_open(port):
+    import socket
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=0.3): return True
+    except OSError: return False
+
 def main():
-    db_lock = threading.Lock()
-    wallets = wal.load_wallets()
-    net.init_ledger(wallets, db_lock)
-
-    threading.Thread(
-        target=resilient_worker,
-        args=("Miner", min_mod.mine_forever, (wallets["validator"]["address"], db_lock)),
-        daemon=True,
-    ).start()
-
-    threading.Thread(
-        target=resilient_worker,
-        args=("NetworkServer", net.start_server, (db_lock,)),
-        daemon=True,
-    ).start()
+    if not _port_open(cfg.STATIC_PORT):
+        db_lock = threading.Lock()
+        wallets = wal.load_wallets()
+        net.init_ledger(wallets, db_lock)
+        threading.Thread(target=resilient_worker, args=("Miner", min_mod.mine_forever, (wallets["validator"]["address"], db_lock)), daemon=True).start()
+        threading.Thread(target=resilient_worker, args=("NetworkServer", net.start_server, (db_lock,)), daemon=True).start()
 
     time.sleep(0.8)
     webview.create_window(
