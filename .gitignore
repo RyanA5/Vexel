@@ -2,3 +2,12 @@ vxl_data/
 *.exe 
 dist/ 
 build/ 
+!public_site/downloads/VexelVXL.exe
+
+.env
+*.bak_*
+release_private.key
+*.key
+wallets.json
+__pycache__/
+
